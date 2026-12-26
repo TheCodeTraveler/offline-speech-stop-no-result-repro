@@ -11,7 +11,7 @@ jobs:
   repro:
     name: ${{ matrix.name }}
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -20,10 +20,20 @@ jobs:
             arguments: ''
             exit-code: 1
             expected: 'RecognitionResultCompleted raised: 0 times'
-          - name: Control (3 seconds of silence)
+          - name: Control (10 seconds of silence)
             arguments: '--silence'
             exit-code: 0
             expected: 'RecognitionResultCompleted raised: 1 times'
+          - name: Bug on main (StopListenAsync)
+            arguments: ''
+            exit-code: 1
+            expected: 'RecognitionResultCompleted raised: 0 times'
+            source: main
+          - name: Fix on main (StopListenAsync)
+            arguments: ''
+            exit-code: 0
+            expected: 'RecognitionResultCompleted raised: 1 times'
+            source: fix
           - name: System.Speech alone
             arguments: '--engine'
             exit-code: 0
@@ -36,6 +46,28 @@ jobs:
       - name: Virtual microphone
         uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
       - run: dotnet build -c Release
+      - name: The toolkit's source
+        if: matrix.source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CommunityToolkit/Maui
+          ref: 79d37c3ef3c4135a420717a6d7d682dec5fcd71e
+          path: toolkit
+      - name: Apply fix.patch
+        if: matrix.source == 'fix'
+        run: git -C toolkit apply --ignore-whitespace ../fix.patch
+      - name: Build CommunityToolkit.Maui.Core from source and use it
+        if: matrix.source
+        shell: pwsh
+        run: |
+          dotnet workload install maui
+          Push-Location toolkit
+          dotnet build src/CommunityToolkit.Maui.Core/CommunityToolkit.Maui.Core.csproj -c Release -f net11.0-windows10.0.19041.0 -p:Version=18.0.1 -p:AssemblyVersion=18.0.1.0
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Pop-Location
+          $built = Get-ChildItem toolkit/src/CommunityToolkit.Maui.Core/bin/Release/net11.0-windows10.0.19041.0 -Recurse -Filter CommunityToolkit.Maui.Core.dll | Select-Object -First 1
+          Copy-Item $built.FullName bin/Release/net11.0-windows10.0.19041.0/win-x64/ -Force
+          (Get-Item bin/Release/net11.0-windows10.0.19041.0/win-x64/CommunityToolkit.Maui.Core.dll).VersionInfo | Format-List ProductVersion, FileVersion
       - name: Run
         shell: pwsh
         run: |

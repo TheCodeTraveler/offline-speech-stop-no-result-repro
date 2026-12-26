@@ -11,6 +11,8 @@
     <WindowsPackageType>None</WindowsPackageType>
     <!-- The app opens no window, so it doesn't need the Windows App SDK at run time -->
     <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <!-- CI checks out the toolkit's source into this folder -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);toolkit/**</DefaultItemExcludes>
     <ToolkitVersion Condition="'$(ToolkitVersion)' == ''">18.0.0</ToolkitVersion>
   </PropertyGroup>
 

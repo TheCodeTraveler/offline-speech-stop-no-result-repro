@@ -9,7 +9,8 @@ var isControl = args.Contains("--silence");
 var usesEngineDirectly = args.Contains("--engine");
 var speaksItself = args.Contains("--speak");
 
-return usesEngineDirectly ? await RunEngine() : await RunToolkit();
+// Like an app, everything runs on one thread with a SynchronizationContext, where System.Speech raises its events
+return UiThread.Run(usesEngineDirectly ? RunEngine : RunToolkit);
 
 async Task<int> RunToolkit()
 {
@@ -17,10 +18,11 @@ async Task<int> RunToolkit()
     // Static methods: the toolkit's events hold their handlers weakly, so a lambda could be collected before the event is raised
     speechToText.RecognitionResultUpdated += Listener.OnUpdated;
     speechToText.RecognitionResultCompleted += Listener.OnCompleted;
+    speechToText.StateChanged += Listener.OnStateChanged;
 
     var culture = CultureInfo.GetCultureInfo("en-US");
     var options = isControl
-        ? new SpeechToTextOptions { Culture = culture, ShouldReportPartialResults = true, AutoStopSilenceTimeout = TimeSpan.FromSeconds(3) }
+        ? new SpeechToTextOptions { Culture = culture, ShouldReportPartialResults = true, AutoStopSilenceTimeout = TimeSpan.FromSeconds(10) }
         : new SpeechToTextOptions { Culture = culture, ShouldReportPartialResults = true };
 
     await speechToText.StartListenAsync(options);
@@ -35,7 +37,7 @@ async Task<int> RunToolkit()
 
     if (isControl)
     {
-        Console.WriteLine("Waiting for AutoStopSilenceTimeout (3 seconds of silence)");
+        Console.WriteLine("Waiting for AutoStopSilenceTimeout (10 seconds of silence)");
     }
     else
     {
@@ -90,7 +92,7 @@ async Task Say(string text)
     await Task.Delay(TimeSpan.FromSeconds(2));
     using var synthesizer = new SpeechSynthesizer();
     synthesizer.SetOutputToDefaultAudioDevice();
-    synthesizer.Speak(text);
+    await Task.Run(() => synthesizer.Speak(text));
 }
 
 static class Listener
@@ -98,6 +100,8 @@ static class Listener
     public static readonly TaskCompletionSource Heard = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public static readonly TaskCompletionSource Completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public static int CompletedCount;
+
+    public static void OnStateChanged(object? sender, SpeechToTextStateChangedEventArgs e) => Console.WriteLine($"StateChanged: {e.State}");
 
     public static void OnUpdated(object? sender, SpeechToTextRecognitionResultUpdatedEventArgs e)
     {
@@ -110,5 +114,26 @@ static class Listener
         Interlocked.Increment(ref CompletedCount);
         Console.WriteLine($"RecognitionResultCompleted: IsSuccessful={e.RecognitionResult.IsSuccessful}, Text=\"{e.RecognitionResult.Text}\", Exception={e.RecognitionResult.Exception?.Message ?? "none"}");
         Completed.TrySetResult();
+    }
+}
+
+sealed class UiThread : SynchronizationContext
+{
+    readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> queue = [];
+
+    public override void Post(SendOrPostCallback d, object? state) => queue.Add((d, state));
+
+    public static int Run(Func<Task<int>> run)
+    {
+        var context = new UiThread();
+        SetSynchronizationContext(context);
+        var task = run();
+        task.ContinueWith(_ => context.queue.CompleteAdding(), TaskScheduler.Default);
+        foreach (var (callback, state) in context.queue.GetConsumingEnumerable())
+        {
+            callback(state);
+        }
+
+        return task.GetAwaiter().GetResult();
     }
 }

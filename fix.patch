@@ -1,0 +1,62 @@
+diff --git a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
+index 0f11dd3..fd5d735 100644
+--- a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
++++ b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
+@@ -134,30 +134,41 @@ void InternalStopListening()
+ 			silenceTimer = null;
+ 		}
+ 
+-		try
++		if (offlineSpeechRecognizer is not SpeechRecognitionEngine engine)
+ 		{
+-			if (offlineSpeechRecognizer is not null && offlineSpeechRecognizer.AudioState != AudioState.Stopped)
+-			{
+-				offlineSpeechRecognizer.RecognizeAsyncStop();
+-			}
++			return;
+ 		}
+-		catch
++
++		var isStillListening = engine.AudioState is not AudioState.Stopped;
++
++		offlineSpeechRecognizer = null;
++		engine.AudioStateChanged -= OfflineSpeechRecognizer_StateChanged;
++		engine.RecognizeCompleted -= OnRecognizeCompleted;
++		engine.SpeechRecognized -= OnSpeechRecognized;
++
++		if (isStillListening)
+ 		{
+-			// ignored. Recording may be already stopped
++			ReportResultWhenStopped(engine, recognitionText);
+ 		}
+-		finally
++		else
+ 		{
+-			if (offlineSpeechRecognizer is not null)
+-			{
+-				offlineSpeechRecognizer.AudioStateChanged -= OfflineSpeechRecognizer_StateChanged;
+-				offlineSpeechRecognizer.RecognizeCompleted -= OnRecognizeCompleted;
+-				offlineSpeechRecognizer.SpeechRecognized -= OnSpeechRecognized;
+-				offlineSpeechRecognizer?.Dispose();
+-				offlineSpeechRecognizer = null;
+-			}
++			engine.Dispose();
+ 		}
+ 	}
+ 
++	// System.Speech finishes the phrase it hears before it raises RecognizeCompleted, so the engine lives until then. The text is kept per engine, because the app can start the next recognition first
++	void ReportResultWhenStopped(SpeechRecognitionEngine engine, string text)
++	{
++		engine.SpeechRecognized += (_, args) => text += args.Result.Text;
++		engine.RecognizeCompleted += (_, args) =>
++		{
++			engine.Dispose();
++			OnRecognitionResultCompleted(args.Error is null ? SpeechToTextResult.Success(text) : SpeechToTextResult.Failed(args.Error));
++		};
++
++		engine.RecognizeAsyncStop();
++	}
++
+ 	[MemberNotNull(nameof(recognitionText), nameof(offlineSpeechRecognizer), nameof(speechToTextOptions))]
+ 	void Initialize(SpeechToTextOptions options)
+ 	{
