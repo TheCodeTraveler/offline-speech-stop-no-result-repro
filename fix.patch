@@ -1,8 +1,8 @@
 diff --git a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
-index 0f11dd3..fd5d735 100644
+index 0f11dd3..037a7b9 100644
 --- a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
 +++ b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
-@@ -134,30 +134,41 @@ void InternalStopListening()
+@@ -134,30 +134,42 @@ void InternalStopListening()
  			silenceTimer = null;
  		}
  
@@ -51,6 +51,7 @@ index 0f11dd3..fd5d735 100644
 +		engine.RecognizeCompleted += (_, args) =>
 +		{
 +			engine.Dispose();
++			OnSpeechToTextStateChanged(SpeechToTextState.Stopped);
 +			OnRecognitionResultCompleted(args.Error is null ? SpeechToTextResult.Success(text) : SpeechToTextResult.Failed(args.Error));
 +		};
 +

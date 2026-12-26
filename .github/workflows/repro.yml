@@ -46,6 +46,9 @@ jobs:
       - name: Virtual microphone
         uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
       - run: dotnet build -c Release
+      - name: Allow the toolkit's long file paths
+        if: matrix.source
+        run: git config --system core.longpaths true
       - name: The toolkit's source
         if: matrix.source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
