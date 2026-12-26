@@ -2,6 +2,8 @@
 
 On Windows, `OfflineSpeechToText` of CommunityToolkit.Maui never raises `RecognitionResultCompleted` after `StopListenAsync`, so the app doesn't get the final result.
 
+Reported in [CommunityToolkit/Maui#3623](https://github.com/CommunityToolkit/Maui/issues/3623).
+
 This console app listens, waits until something is recognized, calls `StopListenAsync` and waits 20 seconds for the event. It needs Windows with an English speech recognizer, a microphone and the .NET 11 SDK.
 
 ```console
