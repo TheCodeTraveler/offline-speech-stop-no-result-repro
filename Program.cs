@@ -7,6 +7,7 @@ using CommunityToolkit.Maui.Media;
 
 var isControl = args.Contains("--silence");
 var usesEngineDirectly = args.Contains("--engine");
+var stopsAfterLastWord = args.Contains("--last-word");
 var speaksItself = args.Contains("--speak");
 
 // Like an app, everything runs on one thread with a SynchronizationContext, where System.Speech raises its events
@@ -29,7 +30,8 @@ async Task<int> RunToolkit()
     Console.WriteLine("StartListenAsync: listening");
     await Say("Hello world. This is a test.");
 
-    if (await Task.WhenAny(Listener.Heard.Task, Task.Delay(TimeSpan.FromSeconds(30))) != Listener.Heard.Task)
+    // --last-word: like a push-to-talk button, the app stops before the recognizer has reported anything
+    if (!stopsAfterLastWord && await Task.WhenAny(Listener.Heard.Task, Task.Delay(TimeSpan.FromSeconds(30))) != Listener.Heard.Task)
     {
         Console.WriteLine("INCONCLUSIVE: the recognizer heard nothing in 30 seconds");
         return 2;
@@ -85,7 +87,12 @@ async Task Say(string text)
 {
     if (!speaksItself)
     {
-        Console.WriteLine($"Say: \"{text}\"");
+        Console.WriteLine($"Say: \"{text}\"" + (stopsAfterLastWord ? " Then press Enter at once." : ""));
+        if (stopsAfterLastWord)
+        {
+            await Task.Run(Console.ReadLine);
+        }
+
         return;
     }
 

@@ -17,25 +17,25 @@ jobs:
       matrix:
         include:
           - name: Bug (StopListenAsync)
-            arguments: ''
+            modes: '--stop,--last-word'
             exit-code: 1
             expected: 'RecognitionResultCompleted raised: 0 times'
           - name: Control (10 seconds of silence)
-            arguments: '--silence'
+            modes: '--silence'
             exit-code: 0
             expected: 'RecognitionResultCompleted raised: 1 times'
           - name: Bug on main (StopListenAsync)
-            arguments: ''
+            modes: '--stop,--last-word'
             exit-code: 1
             expected: 'RecognitionResultCompleted raised: 0 times'
             source: main
           - name: Fix on main (StopListenAsync)
-            arguments: ''
+            modes: '--stop,--last-word'
             exit-code: 0
             expected: 'RecognitionResultCompleted raised: 1 times'
             source: fix
           - name: System.Speech alone
-            arguments: '--engine'
+            modes: '--engine'
             exit-code: 0
             expected: 'RecognizeCompleted raised after'
     steps:
@@ -74,9 +74,14 @@ jobs:
       - name: Run
         shell: pwsh
         run: |
-          $output = dotnet run -c Release --no-build -- --speak ${{ matrix.arguments }} 2>&1 | Out-String
-          $code = $LASTEXITCODE
-          $output
-          "exit code $code"
-          if ($code -ne ${{ matrix.exit-code }} -or -not $output.Contains('${{ matrix.expected }}')) { exit 1 }
+          $failed = $false
+          foreach ($mode in '${{ matrix.modes }}'.Split(',')) {
+            "=== dotnet run -- --speak $mode"
+            $output = dotnet run -c Release --no-build -- --speak $mode 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            $output
+            "exit code $code"
+            if ($code -ne ${{ matrix.exit-code }} -or -not $output.Contains('${{ matrix.expected }}')) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
           exit 0
