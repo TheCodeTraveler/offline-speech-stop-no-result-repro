@@ -1,5 +1,5 @@
 diff --git a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
-index 0f11dd3..2e39ebf 100644
+index 0f11dd3..d5f872e 100644
 --- a/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
 +++ b/src/CommunityToolkit.Maui.Core/Essentials/SpeechToText/OfflineSpeechToTextImplementation.windows.cs
 @@ -1,5 +1,6 @@
@@ -54,7 +54,7 @@ index 0f11dd3..2e39ebf 100644
 +	// System.Speech finishes the phrase it hears before it raises RecognizeCompleted, so the engine lives until then. The text is kept per engine, because the app can start the next recognition first
 +	void ReportResultWhenStopped(SpeechRecognitionEngine engine, string text)
 +	{
-+		// Nothing else keeps the engine alive now: System.Speech references it only weakly, and a garbage collection would lose the result
++		// Nothing else references the engine now, and System.Speech holds it only weakly, so a garbage collection could lose the result
 +		var engineHandle = GCHandle.Alloc(engine);
 +
 +		engine.SpeechRecognized += (_, args) => text += args.Result.Text;
