@@ -1,0 +1,47 @@
+name: repro
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    name: ${{ matrix.name }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Bug (StopListenAsync)
+            arguments: ''
+            exit-code: 1
+            expected: 'RecognitionResultCompleted raised: 0 times'
+          - name: Control (3 seconds of silence)
+            arguments: '--silence'
+            exit-code: 0
+            expected: 'RecognitionResultCompleted raised: 1 times'
+          - name: System.Speech alone
+            arguments: '--engine'
+            exit-code: 0
+            expected: 'RecognizeCompleted raised after'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Virtual microphone
+        uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - run: dotnet build -c Release
+      - name: Run
+        shell: pwsh
+        run: |
+          $output = dotnet run -c Release --no-build -- --speak ${{ matrix.arguments }} 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          $output
+          "exit code $code"
+          if ($code -ne ${{ matrix.exit-code }} -or -not $output.Contains('${{ matrix.expected }}')) { exit 1 }
+          exit 0
