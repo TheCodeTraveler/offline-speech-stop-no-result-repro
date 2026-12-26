@@ -30,7 +30,7 @@ jobs:
             expected: 'RecognitionResultCompleted raised: 0 times'
             source: main
           - name: Fix on main (StopListenAsync)
-            modes: '--stop,--last-word'
+            modes: '--stop,--last-word,--last-word-gc'
             exit-code: 0
             expected: 'RecognitionResultCompleted raised: 1 times'
             source: fix

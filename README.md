@@ -27,6 +27,7 @@ BUG: the app never gets the final result
 | Command | Result |
 |---|---|
 | `dotnet run -c Release -- --last-word` | BUG: the app stops right after the last word, like a push-to-talk button, and gets no text at all |
+| `dotnet run -c Release -- --last-word-gc` | The same, with a garbage collection right after the stop. CI runs it with the fix, which has to keep the speech engine alive until the result arrives |
 | `dotnet run -c Release -- --silence` | OK: the session ends after 10 seconds of silence, and the event brings the text |
 | `dotnet run -c Release -- --engine` | OK: with System.Speech alone, `RecognizeCompleted` follows `RecognizeAsyncStop` within milliseconds |
 

@@ -7,7 +7,8 @@ using CommunityToolkit.Maui.Media;
 
 var isControl = args.Contains("--silence");
 var usesEngineDirectly = args.Contains("--engine");
-var stopsAfterLastWord = args.Contains("--last-word");
+var collectsGarbage = args.Contains("--last-word-gc");
+var stopsAfterLastWord = collectsGarbage || args.Contains("--last-word");
 var speaksItself = args.Contains("--speak");
 
 // Like an app, everything runs on one thread with a SynchronizationContext, where System.Speech raises its events
@@ -45,6 +46,13 @@ async Task<int> RunToolkit()
     {
         Console.WriteLine($"Calling StopListenAsync, state {speechToText.CurrentState}");
         await speechToText.StopListenAsync();
+        if (collectsGarbage)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
         Console.WriteLine($"StopListenAsync returned, state {speechToText.CurrentState}");
     }
 
